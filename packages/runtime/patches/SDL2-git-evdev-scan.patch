@@ -1,0 +1,105 @@
+diff --git a/src/core/linux/SDL_evdev.c b/src/core/linux/SDL_evdev.c
+--- a/src/core/linux/SDL_evdev.c
++++ b/src/core/linux/SDL_evdev.c
+@@ -109,8 +109,8 @@
+ static void SDL_EVDEV_sync_device(SDL_evdevlist_item *item);
+ static int SDL_EVDEV_device_removed(const char *dev_path);
+ 
+-#if SDL_USE_LIBUDEV
+ static int SDL_EVDEV_device_added(const char *dev_path, int udev_class);
++#if SDL_USE_LIBUDEV
+ static void SDL_EVDEV_udev_callback(SDL_UDEV_deviceevent udev_type, int udev_class,
+     const char *dev_path);
+ #endif /* SDL_USE_LIBUDEV */
+@@ -126,6 +126,22 @@
+     SDL_BUTTON_X2 + 3           /*  BTN_TASK        0x117 */
+ };
+ 
++#if !SDL_USE_LIBUDEV
++/* libudev is unavailable, so there is no enumeration callback: probe the
++   event nodes directly.  Accept every node that can deliver key events,
++   which covers keyboards, mice, remotes and gamepads alike. */
++static int
++SDL_EVDEV_check_device(int fd)
++{
++    unsigned long evbit[1] = { 0 };
++
++    if (ioctl(fd, EVIOCGBIT(0, sizeof (evbit)), evbit) < 0) {
++        return 0;
++    }
++    return (evbit[0] & (1UL << EV_KEY)) ? 1 : 0;
++}
++#endif /* !SDL_USE_LIBUDEV */
++
+ int
+ SDL_EVDEV_Init(void)
+ {
+@@ -153,7 +169,25 @@
+         /* Force a scan to build the initial device list */
+         SDL_UDEV_Scan();
+ #else
+-        /* TODO: Scan the devices manually, like a caveman */
++        /* Scan the event nodes by hand; there is no udev to notify us. */
++        {
++            int i;
++
++            for (i = 0; i < 64; i++) {
++                char path[64];
++                int fd;
++
++                SDL_snprintf(path, sizeof (path), "/dev/input/event%d", i);
++                fd = open(path, O_RDONLY | O_NONBLOCK);
++                if (fd < 0) {
++                    continue;
++                }
++                if (SDL_EVDEV_check_device(fd)) {
++                    SDL_EVDEV_device_added(path, 0);
++                }
++                close(fd);
++            }
++        }
+ #endif /* SDL_USE_LIBUDEV */
+ 
+         _this->kbd = SDL_EVDEV_kbd_init();
+@@ -605,13 +639,16 @@
+ #endif /* EVIOCGMTSLOTS */
+ }
+ 
+-#if SDL_USE_LIBUDEV
+ static int
+ SDL_EVDEV_device_added(const char *dev_path, int udev_class)
+ {
++#if SDL_USE_LIBUDEV
+     int ret;
++#endif
+     SDL_evdevlist_item *item;
+ 
++    (void)udev_class;
++
+     /* Check to make sure it's not already in list. */
+     for (item = _this->first; item != NULL; item = item->next) {
+         if (SDL_strcmp(dev_path, item->path) == 0) {
+@@ -637,6 +674,7 @@
+         return SDL_OutOfMemory();
+     }
+ 
++    #if SDL_USE_LIBUDEV
+     if (udev_class & SDL_UDEV_DEVICE_TOUCHSCREEN) {
+         item->is_touchscreen = 1;
+ 
+@@ -646,6 +684,7 @@
+             return ret;
+         }
+     }
++#endif /* SDL_USE_LIBUDEV */
+ 
+     if (_this->last == NULL) {
+         _this->first = _this->last = item;
+@@ -658,7 +697,6 @@
+ 
+     return _this->num_devices++;
+ }
+-#endif /* SDL_USE_LIBUDEV */
+ 
+ static int
+ SDL_EVDEV_device_removed(const char *dev_path)

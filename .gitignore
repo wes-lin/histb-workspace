@@ -1,0 +1,16 @@
+/*
+!/.gitignore
+!/README.md
+!/Makefile
+!/build.sh
+!/workspace.lock.json
+!/scripts/
+!/configs/
+!/packages/
+!/tests/
+!/docs/
+__pycache__/
+*.pyc
+/build.config
+/build.config.mk
+/workspace.local.json

@@ -1,0 +1,248 @@
+##############################################################################
+# HiSTB MV200 / Linux 6.12 build selection.
+#
+# This menu selects WHAT to build and HOW.  It never carries platform settings:
+# kernel, bootloader, board and driver options stay in cfg.mak and are edited
+# with the vendor `make menuconfig` (scripts/kconfig/mainKconfig).
+#
+# `make menuconfig` writes build.config at the SDK root.  Every option has a
+# default that reproduces the pre-menu build behaviour, so a tree without
+# build.config still builds exactly as before.
+##############################################################################
+
+mainmenu "HiSTB MV200 build selection"
+
+menu "Systems"
+
+config SYSTEM_DEBIAN
+    bool "Debian 12 system image"
+    default y
+    help
+      Build the SDK platform, the Debian base image and the adapted Debian
+      rootfs/image. HisiELEC independently reuses the Debian package base.
+
+config SYSTEM_HISIELEC
+    bool "HisiELEC (Kodi media system)"
+    default y
+    help
+      Build Kodi, the HisiELEC dependency base and the assembled HisiELEC
+      image. Reuses the Debian package base without producing a Debian disk image.
+
+config SYSTEM_EMUELEC
+    bool "EmuELEC (retro gaming system)"
+    default y
+    help
+      Build the EmuELEC applications, BusyBox rootfs and image.
+
+endmenu
+
+menu "Image outputs"
+
+config OUTPUT_PARTITIONS
+    bool "eMMC partition package"
+    default y
+    help
+      HiBurn/eMMC flash package: baseparam.img, pq_param.bin, logo.img,
+      fastboot.bin, hi_kernel.bin, bootargs.bin, rootfs.ext4 and
+      emmc_partitions.xml.
+
+config OUTPUT_DISK
+    bool "USB/TF whole-disk image"
+    default y
+    help
+      One bootable MBR image shared by USB and TF media.  Selecting this
+      together with partitions produces both, from one rootfs.
+
+config OUTPUT_ROOTFS
+    bool "Raw ext4 root filesystem"
+    default n
+    help
+      Also copy the assembled raw root filesystem into the release directory.
+      The intermediate raw image always exists under build/; this option only
+      publishes it.
+
+endmenu
+
+menu "Debian system"
+
+config DEBIAN_SLIM
+    bool "Strip APT caches, unused translations and documentation"
+    default y
+
+config DEBIAN_RTL8188FU
+    bool "Require RTL8188FU Wi-Fi support"
+    default n
+    help
+      With the 6.12 platform this only verifies that the selected kernel build
+      provides the in-tree rtl8xxxu driver (CONFIG_RTL8XXXU=m); the driver is
+      not compiled here.  4.4 shows the same flag for parity.
+
+choice
+    prompt "Root filesystem size"
+    default DEBIAN_SIZE_AUTO
+
+config DEBIAN_SIZE_AUTO
+    bool "Auto (base usage + overlay + 20%, min 512 MiB)"
+
+config DEBIAN_SIZE_FIXED
+    bool "Fixed size"
+endchoice
+
+config DEBIAN_SIZE_MIB
+    int "Fixed root filesystem size in MiB"
+    default 1024
+    depends on DEBIAN_SIZE_FIXED
+    help
+      The first boot still grows the partition and filesystem to the
+      remaining eMMC capacity.
+
+config DEBIAN_ROOT_PASSWORD_FILE
+    string "Root password file (empty = profile value)"
+    default ""
+    help
+      Path to a single-line file.  The value is never written into the image
+      manifest.  Leave empty to use the profile root_password.
+
+endmenu
+
+menu "Debian extra packages"
+
+config DEBIAN_EXTRA_DEBUG
+    bool "Debug and diagnostics tools"
+    default n
+    help
+      gdb, strace, ltrace, tcpdump, htop, pciutils, usbutils.
+
+config DEBIAN_EXTRA_SAMBA
+    bool "SMB/CIFS client tools"
+    default n
+    help
+      samba-common-bin, cifs-utils, smbclient.
+      HisiELEC's own Kodi network support is independent of this option.
+
+config DEBIAN_EXTRA_NFS
+    bool "NFS client tools"
+    default n
+    help
+      nfs-common.
+
+config DEBIAN_EXTRA_FONTS
+    bool "Extra CJK fonts"
+    default n
+    help
+      fonts-noto-cjk.  HisiELEC already ships DejaVu and WenQuanYi Micro Hei.
+
+config DEBIAN_EXTRA_DOCKER
+    bool "Docker engine and CLI"
+    default n
+    help
+      docker.io plus dependencies.  Large: roughly 350 MiB.
+
+endmenu
+
+menu "HisiELEC"
+
+config HISIELEC_SLIM
+    bool "Strip caches and documentation from the HisiELEC rootfs"
+    default y
+    help
+      Remove APT caches, unused translations, documentation and foreign
+      platform Python eggs while the image is assembled.  Disable only when
+      inspecting the rootfs, not for a release image.
+
+config HISIELEC_BASE_SIZE_MIB
+    int "HisiELEC dependency base size in MiB"
+    range 500 16384
+    default 1024
+    help
+      Size of the HisiELEC base image (Debian plus the Kodi runtime
+      packages) before the application overlay is added.  It is a working
+      image only: the published rootfs size is derived from the real usage
+      by adapt_debian_rootfs.py.  build.py rejects values below 500.
+
+config HISIELEC_NOTE
+    bool "Note: Kodi SMB/NFS and image audits stay fixed"
+    default y
+    help
+      Kodi is always built with ENABLE_SMBCLIENT and ENABLE_NFS: the
+      application packager asserts libsmbclient.so.0 and libnfs.so.13 are
+      linked, so neither can be switched off without changing the packaging
+      contract first.  The same applies to the runtime components asserted by
+      the image audits.  This entry documents the constraint; it has no
+      effect on the build.
+
+endmenu
+
+menu "EmuELEC"
+
+config EMUELEC_SKIP_ALSA
+    bool "Skip the alsa-lib component"
+    default n
+    help
+      Only useful when the vendor tree is known to ship a matching libasound.
+      The component already self-skips in that case; enabling this removes
+      the step from the build log entirely.
+
+config EMUELEC_TF_PACKAGE
+    bool "Build the TF card application package"
+    default y
+    help
+      artifacts/tf-card with cores, controller mappings and licenses.
+      Disable only when the image itself is the deliverable.
+
+config EMUELEC_ROMS_TAR
+    string "ROM archive for the USB/TF image (empty = <work root>/roms.tar.gz if present)"
+    default ""
+    help
+      A .tar.gz holding roms/<platform>/... .  Only the disk image (USB/TF)
+      receives it, written to /storage/roms inside the ext4 root partition,
+      which is grown to fit the payload.  The eMMC partition package and the
+      published raw rootfs always stay ROM-free, so a build with OUTPUTS
+      excluding disk never copies ROMs.  Leave empty to auto-detect
+      <work root>/roms.tar.gz; set a path to use another archive, or
+      "none" to disable while keeping the file on disk.
+
+config EMUELEC_REQUIRED_NOTE
+    bool "Note: SDL2, RetroArch, libretro cores and EmulationStation are required"
+    default y
+    help
+      stage-runtime.sh, check-rootfs-image.sh and package-release.sh assert
+      these binaries and all eleven libretro cores.  EmulationStation and
+      RetroArch also require SDL2.  Dropbear is asserted the same way.  These
+      components are therefore not offered as options.
+
+endmenu
+
+menu "Advanced"
+
+config BUILD_JOBS
+    int "Parallel jobs"
+    default 4
+
+config BUILD_WORK_ROOT
+    string "Work root (empty = SDK parent directory)"
+    default ""
+
+config BUILD_REUSE_SDK
+    bool "Reuse the existing SDK platform package"
+    default n
+    help
+      Still fully validates the package; skips only the platform rebuild.
+
+config BUILD_REUSE_KODI
+    bool "Reuse the installed Kodi application"
+    default n
+    help
+      Still repackages the application and re-checks the runtime ABI.
+
+config BUILD_REUSE_EMUELEC
+    bool "Reuse built EmuELEC application binaries"
+    default n
+    help
+      The rootfs is still assembled, audited and packaged.
+
+config BUILD_REBUILD_BASE
+    bool "Rebuild Debian bases even when checksums match"
+    default n
+
+endmenu

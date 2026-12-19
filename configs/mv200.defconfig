@@ -1,0 +1,61 @@
+#
+# Automatically generated make config: don't edit
+# SDK version: KERNELVERSION
+# Sat Nov 14 10:14:10 2026
+#
+
+#
+# Systems
+#
+CFG_SYSTEM_DEBIAN=y
+CFG_SYSTEM_HISIELEC=y
+CFG_SYSTEM_EMUELEC=y
+
+#
+# Image outputs
+#
+CFG_OUTPUT_PARTITIONS=y
+CFG_OUTPUT_DISK=y
+# CFG_OUTPUT_ROOTFS is not set
+
+#
+# Debian system
+#
+CFG_DEBIAN_SLIM=y
+# CFG_DEBIAN_RTL8188FU is not set
+CFG_DEBIAN_SIZE_AUTO=y
+# CFG_DEBIAN_SIZE_FIXED is not set
+CFG_DEBIAN_ROOT_PASSWORD_FILE=
+
+#
+# Debian extra packages
+#
+# CFG_DEBIAN_EXTRA_DEBUG is not set
+# CFG_DEBIAN_EXTRA_SAMBA is not set
+# CFG_DEBIAN_EXTRA_NFS is not set
+# CFG_DEBIAN_EXTRA_FONTS is not set
+# CFG_DEBIAN_EXTRA_DOCKER is not set
+
+#
+# HisiELEC
+#
+CFG_HISIELEC_SLIM=y
+CFG_HISIELEC_BASE_SIZE_MIB=1024
+CFG_HISIELEC_NOTE=y
+
+#
+# EmuELEC
+#
+# CFG_EMUELEC_SKIP_ALSA is not set
+CFG_EMUELEC_TF_PACKAGE=y
+CFG_EMUELEC_REQUIRED_NOTE=y
+
+#
+# Advanced
+#
+CFG_BUILD_JOBS=4
+CFG_BUILD_WORK_ROOT=
+# CFG_BUILD_REUSE_SDK is not set
+# CFG_BUILD_REUSE_KODI is not set
+# CFG_BUILD_REUSE_EMUELEC is not set
+# CFG_BUILD_REBUILD_BASE is not set

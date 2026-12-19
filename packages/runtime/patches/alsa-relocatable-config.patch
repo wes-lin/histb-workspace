@@ -1,0 +1,31 @@
+--- a/src/confmisc.c
++++ b/src/confmisc.c
+@@ -588,7 +588,8 @@
+ 	err = snd_config_get_id(src, &id);
+ 	if (err < 0)
+ 		return err;
+-	return snd_config_imake_string(dst, id, ALSA_CONFIG_DIR);
++	const char *dir = getenv("ALSA_CONFIG_DIR");
++	return snd_config_imake_string(dst, id, dir && *dir ? dir : ALSA_CONFIG_DIR);
+ }
+ #ifndef DOC_HIDDEN
+ SND_DLSYM_BUILD_VERSION(snd_func_datadir, SND_CONFIG_DLSYM_VERSION_EVALUATE);
+--- a/src/conf.c
++++ b/src/conf.c
+@@ -632,12 +632,14 @@
+ 			if (err < 0)
+ 				return err;
+ 			if (!strncmp(str, "confdir:", 8)) {
+-				char *tmp = malloc(strlen(ALSA_CONFIG_DIR) + 1 + strlen(str + 8) + 1);
++				const char *dir = getenv("ALSA_CONFIG_DIR");
++				if (!dir || !*dir) dir = ALSA_CONFIG_DIR;
++				char *tmp = malloc(strlen(dir) + 1 + strlen(str + 8) + 1);
+ 				if (tmp == NULL) {
+ 					free(str);
+ 					return -ENOMEM;
+ 				}
+-				sprintf(tmp, ALSA_CONFIG_DIR "/%s", str + 8);
++				sprintf(tmp, "%s/%s", dir, str + 8);
+ 				free(str);
+ 				str = tmp;
+ 			}

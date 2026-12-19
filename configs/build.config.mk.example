@@ -1,0 +1,12 @@
+# Copy to build.config.mk; command-line Make variables override these values.
+# Systems: sdk debian-base debian kodi hisielec-base hisielec emuelec
+SYSTEMS = debian hisielec emuelec
+# Output formats can be selected independently, e.g. only disk or only partitions.
+# disk is a single bootable whole-device image for BOTH USB and TF.
+OUTPUTS = partitions disk
+JOBS = 4
+# WORK_ROOT = /path/to/ext4/workspace
+REUSE_SDK = 0
+REUSE_KODI = 0
+REUSE_EMUELEC = 0
+REBUILD_BASE = 0
