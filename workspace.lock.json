@@ -12,7 +12,7 @@
       "path": "sources/debian",
       "legacy_path": "debian-for-hi3798",
       "url": "https://github.com/wes-lin/debian-for-hi3798.git",
-      "revision": "1c915260e1cf620ae2df5259be18989f7b2aad26"
+      "revision": "dec973576b4cc4c268bd8dd36f0e638f8fee9cb6"
     },
     "hisielec": {
       "path": "sources/hisielec",
