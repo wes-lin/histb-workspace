@@ -17,6 +17,12 @@ spec.loader.exec_module(publisher)
 
 
 class SourceBuildTests(unittest.TestCase):
+    def test_existing_draft_is_found_before_a_public_tag_exists(self):
+        draft = {'id': 42, 'tag_name': 'image-build', 'draft': True}
+        with patch.object(publisher, 'optional_api', return_value=None), \
+             patch.object(publisher, 'gh', return_value=json.dumps([[draft]])):
+            self.assertEqual(publisher.existing_release('owner/workspace', 'image-build'), draft)
+
     def test_only_successful_main_image_workflows_are_accepted(self):
         run = {'status': 'completed', 'conclusion': 'success', 'workflow_id': 10,
                'event': 'workflow_dispatch', 'head_branch': 'main', 'head_sha': 'a' * 40,
@@ -41,7 +47,9 @@ class ReleaseArchiveTests(unittest.TestCase):
         self.assets = self.root / 'assets'
         self.assets.mkdir()
         self.context = {'systems': ['debian'], 'commit': 'a' * 40,
-                        'sources': {'repositories': {'sdk': {'revision': 'b' * 40}}}}
+                        'sources': {'repositories': {'sdk': {'revision': 'b' * 40}}},
+                        'repository': 'owner/workspace', 'run_number': 3, 'run_attempt': 1,
+                        'url': 'https://github.com/owner/workspace/actions/runs/123'}
 
     def archive(self, system, platform='c' * 64):
         tree = self.root / system
@@ -75,6 +83,33 @@ class ReleaseArchiveTests(unittest.TestCase):
              patch.object(publisher, 'gh', side_effect=AssertionError('must not publish')):
             with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
                 publisher.publish(self.assets)
+
+    def test_draft_can_publish_before_github_creates_its_tag(self):
+        self.archive('debian')
+        context = self.root / 'context.json'
+        context.write_text(json.dumps(self.context))
+        state = {'draft': True, 'mutations': []}
+        def current(*args):
+            return {'target_commitish': self.context['commit'], 'draft': state['draft'],
+                    'html_url': 'https://github.com/owner/workspace/releases/tag/image-build',
+                    'assets': [{'name': p.name, 'size': p.stat().st_size,
+                                'digest': 'sha256:' + publisher.digest(p)}
+                               for p in self.assets.iterdir()]}
+        def command(*args):
+            state['mutations'].append(args[:2])
+            if args[:2] == ('release', 'edit'):
+                state['draft'] = False
+            return ''
+        def tag_after_publication(*args):
+            self.assertFalse(state['draft'], 'draft tags need not exist yet')
+            return {'sha': self.context['commit']}
+        with patch.object(publisher, 'CONTEXT', context), \
+             patch.object(publisher, 'existing_release', side_effect=current), \
+             patch.object(publisher, 'optional_api', return_value=None), \
+             patch.object(publisher, 'api', side_effect=tag_after_publication), \
+             patch.object(publisher, 'gh', side_effect=command):
+            publisher.publish(self.assets)
+        self.assertEqual(state['mutations'], [('release', 'upload'), ('release', 'edit')])
 
     def test_another_source_commit_is_rejected(self):
         self.archive('debian')

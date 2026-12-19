@@ -112,14 +112,26 @@ def validate_assets(directory, context):
     return common[0], list(common[1]), reports
 
 
-def existing_release(repository, tag):
-    response = subprocess.run(['gh', 'api', f'repos/{repository}/releases/tags/{tag}'],
+def optional_api(path):
+    response = subprocess.run(['gh', 'api', path],
                               capture_output=True, text=True)
     if response.returncode:
         if 'HTTP 404' in response.stderr:
             return None
         raise RuntimeError(response.stderr.strip())
     return json.loads(response.stdout)
+
+
+def existing_release(repository, tag):
+    release = optional_api(f'repos/{repository}/releases/tags/{tag}')
+    if release is not None:
+        return release
+    # The by-tag endpoint does not find an unpublished draft. Authenticated
+    # release listings include drafts, so retries can finish the same release.
+    pages = json.loads(gh('api', '--paginate', '--slurp',
+                          f'repos/{repository}/releases?per_page=100'))
+    return next((item for page in pages for item in page
+                 if item['tag_name'] == tag), None)
 
 
 def check_uploaded(release, assets):
@@ -161,7 +173,8 @@ def publish(directory):
         current = existing_release(repository, tag)
     if current['target_commitish'] != context['commit']:
         raise ValueError('Existing Release targets another source commit')
-    if api(f'repos/{repository}/commits/{tag}')['sha'] != context['commit']:
+    tagged = optional_api(f'repos/{repository}/commits/{tag}')
+    if tagged is not None and tagged['sha'] != context['commit']:
         raise ValueError('Release tag targets another source commit')
     if current['draft']:
         gh('release', 'upload', tag, '--repo', repository, '--clobber', *assets)
@@ -172,6 +185,8 @@ def publish(directory):
     check_uploaded(current, assets)
     if current['draft']:
         raise ValueError('Release remains a draft')
+    if api(f'repos/{repository}/commits/{tag}')['sha'] != context['commit']:
+        raise ValueError('Published Release tag targets another source commit')
     print('Published:', current['html_url'])
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
