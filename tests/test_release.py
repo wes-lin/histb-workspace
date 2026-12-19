@@ -103,9 +103,12 @@ class ReleaseArchiveTests(unittest.TestCase):
         def tag_after_publication(*args):
             self.assertFalse(state['draft'], 'draft tags need not exist yet')
             return {'sha': self.context['commit']}
+        def missing_tag_reference(path):
+            self.assertIn('/git/ref/tags/', path)
+            return None
         with patch.object(publisher, 'CONTEXT', context), \
              patch.object(publisher, 'existing_release', side_effect=current), \
-             patch.object(publisher, 'optional_api', return_value=None), \
+             patch.object(publisher, 'optional_api', side_effect=missing_tag_reference), \
              patch.object(publisher, 'api', side_effect=tag_after_publication), \
              patch.object(publisher, 'gh', side_effect=command):
             publisher.publish(self.assets)

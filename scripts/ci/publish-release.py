@@ -173,8 +173,8 @@ def publish(directory):
         current = existing_release(repository, tag)
     if current['target_commitish'] != context['commit']:
         raise ValueError('Existing Release targets another source commit')
-    tagged = optional_api(f'repos/{repository}/commits/{tag}')
-    if tagged is not None and tagged['sha'] != context['commit']:
+    tagged = optional_api(f'repos/{repository}/git/ref/tags/{tag}')
+    if tagged is not None and api(f'repos/{repository}/commits/{tag}')['sha'] != context['commit']:
         raise ValueError('Release tag targets another source commit')
     if current['draft']:
         gh('release', 'upload', tag, '--repo', repository, '--clobber', *assets)
