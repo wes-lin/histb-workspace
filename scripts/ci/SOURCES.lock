@@ -1,0 +1,3 @@
+# Arm GNU 12.2.Rel1: upstream SHA256; Debian archive keyring: pinned Bookworm package.
+arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-linux-gnu.tar.xz|6e8112dce0d4334d93bd3193815f16abe6a2dd5e7872697987a0b12308f876a4|https://developer.arm.com/-/media/Files/downloads/gnu/12.2.rel1/binrel/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-linux-gnu.tar.xz
+debian-archive-keyring_2023.3+deb12u2_all.deb|f699e2f88dca05212f2a452b58475f2993cb6993dfbafb1d0205a3291eb8b4b8|https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/debian-archive-keyring_2023.3+deb12u2_all.deb

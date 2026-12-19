@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OVERRIDES = {'sdk':'HISTB_SDK_ROOT','debian':'HISTB_DEBIAN_ROOT','hisielec':'HISTB_HISIELEC_ROOT',
@@ -56,7 +57,7 @@ def update_lock():
     temporary.write_text(json.dumps(data,indent=2)+'\n')
     temporary.replace(target)
 
-def bootstrap():
+def bootstrap(depth=0):
     for name,record in manifest()['repositories'].items():
         path=ROOT/record['path']
         if path.exists():
@@ -75,15 +76,30 @@ def bootstrap():
             raise SystemExit('No published URL/revision for '+name+'; provide its checkout before bootstrapping')
         if path.is_symlink():raise SystemExit('Refusing to overwrite broken source alias: '+str(path))
         path.parent.mkdir(parents=True,exist_ok=True)
-        subprocess.run(['git','clone','--no-checkout',record['url'],str(path)],check=True)
-        subprocess.run(['git','-C',str(path),'checkout','--detach',record['revision']],check=True)
+        path.parent.mkdir(parents=True,exist_ok=True)
+        if depth:
+            # Fetch the lock's exact revision without unrelated branch history.
+            # Publish the directory only after a complete checkout succeeds.
+            with tempfile.TemporaryDirectory(prefix='.histb-source-',dir=path.parent) as temp:
+                checkout=Path(temp)/'source'
+                subprocess.run(['git','init','-q',str(checkout)],check=True)
+                subprocess.run(['git','-C',str(checkout),'remote','add','origin',record['url']],check=True)
+                subprocess.run(['git','-C',str(checkout),'fetch','--no-tags','--depth',str(depth),
+                                'origin',record['revision']],check=True)
+                subprocess.run(['git','-C',str(checkout),'checkout','--detach','FETCH_HEAD'],check=True)
+                checkout.rename(path)
+        else:
+            subprocess.run(['git','clone','--no-checkout',record['url'],str(path)],check=True)
+            subprocess.run(['git','-C',str(path),'checkout','--detach',record['revision']],check=True)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('action',choices=['path','status','verify','bootstrap','lock'])
     p.add_argument('name',nargs='?')
+    p.add_argument('--depth',type=int,default=0,help='shallow history for newly bootstrapped repositories')
     a=p.parse_args()
+    if a.depth<0 or (a.depth and a.action!='bootstrap'):p.error('--depth requires bootstrap and a nonnegative value')
     if a.action=='path':print(repository(a.name))
-    elif a.action=='bootstrap':bootstrap()
+    elif a.action=='bootstrap':bootstrap(a.depth)
     elif a.action=='lock':update_lock()
     else:status(a.action=='verify')
