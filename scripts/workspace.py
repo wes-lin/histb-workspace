@@ -76,7 +76,6 @@ def bootstrap(depth=0):
             raise SystemExit('No published URL/revision for '+name+'; provide its checkout before bootstrapping')
         if path.is_symlink():raise SystemExit('Refusing to overwrite broken source alias: '+str(path))
         path.parent.mkdir(parents=True,exist_ok=True)
-        path.parent.mkdir(parents=True,exist_ok=True)
         if depth:
             # Fetch the lock's exact revision without unrelated branch history.
             # Publish the directory only after a complete checkout succeeds.

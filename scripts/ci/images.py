@@ -42,6 +42,7 @@ def cache_identity(lock, recipe_hash, root):
 def sdk_key():
     names = ('images.py', 'install-host.sh', 'prepare-tools.sh', 'SOURCES.lock')
     recipe = ''.join(digest(ROOT / 'scripts/ci' / name) for name in names)
+    recipe += digest(ROOT / 'scripts/build.py')
     return cache_identity(workspace.manifest(), recipe, ROOT)
 
 
@@ -129,6 +130,8 @@ def verify_images(system):
         raise ValueError('Unexpected system or ROM payload in CI output')
     if meta['platform_manifest_sha256'] != digest(candidate() / 'SHA256SUMS'):
         raise ValueError('Image does not use this workflow run\'s SDK')
+    if meta['kernel_release'] != (candidate() / 'kernel-release.txt').read_text().strip():
+        raise ValueError('Image kernel version differs from the cached SDK')
     run('sha256sum', '-c', 'SHA256SUMS', cwd=folder)
     with tempfile.TemporaryDirectory(prefix='ci-image-') as name:
         temp = Path(name)
