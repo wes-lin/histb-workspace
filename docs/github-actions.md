@@ -42,8 +42,10 @@ GitHub 托管任务有单任务时限，因此 SDK 和三个系统分成独立�
 ## 下载与检查
 
 成功任务的 Artifacts 中提供 `<system>-mv200`，包含 `.tar.zst` 和 SHA256 文件。
+`main` 上的构建成功后，独立的 **Publish MV200 images** 工作流会自动将镜像发布到
+[Releases](https://github.com/wes-lin/histb-workspace/releases)。不需要为发布重新编译。
 解包后 `partitions/` 是 eMMC 刷机包，`<system>-mv200.img` 同时用于 USB 和 TF。
-两个启动卷标为 `HISTBBOOT`、`SYSTEM`，具体容量与内核版本见 `manifest.json`。
+两个分区卷标为 `HISTBBOOT`、`SYSTEM`，具体容量与内核版本见 `manifest.json`。
 
 ```sh
 sha256sum -c emuelec-mv200.tar.zst.sha256
@@ -52,3 +54,19 @@ tar --zstd -xf emuelec-mv200.tar.zst
 
 镜像打包后再检查文件系统、公共模块、启动文件和整盘结构，写入 `ci-validation.json`。
 离线检查通过不等于已完成设备开机、画面、声音或实际游戏验证。
+
+## 自动发布与补发
+
+发布标签使用 `mv200-<内核版本>-<构建序号>.<构建重试序号>`，标签指向实际构建的
+源码提交。附件包含各系统的 `.tar.zst`、`.sha256`，以及 `build-info.json` 和
+`workspace.lock.json`，用于查看内核版本、源码锁和离线检查记录。
+
+发布脚本先核实构建来自本仓库 `main` 且全部成功，检查产物完整性、SHA256、源码
+提交及公共 SDK 一致性，再创建草稿。附件全部上传并核对后才公开 Release；失败
+构建不会发布。只有发布任务持有 `contents: write`，编译任务仍使用只读权限。
+
+已有成功构建需要补发时，打开
+[Publish MV200 images](https://github.com/wes-lin/histb-workspace/actions/workflows/publish-images.yml)，
+选择 **Run workflow**，填写原构建页面 URL 最后的数字 `run_id`。原 Artifacts 必须
+尚未过期。脚本可以继续未完成的发布草稿；已公开的同一构建会核对附件后返回已有
+Release，不覆盖已发布文件。

@@ -3,7 +3,7 @@
 本仓库负责多个项目的版本引用、公共开发运行库、构建顺序和发布。
 SDK、Debian、HisiELEC、EmuELEC、仙剑、reVC 分别维护各自源码。
 构建参数、依赖图和镜像容量规则见 [构建说明](docs/build.md)。
-GitHub 托管 Ubuntu 的自动镜像构建及缓存见 [GitHub Actions](docs/github-actions.md)。
+GitHub 托管 Ubuntu 的镜像构建、缓存及 Releases 自动发布见 [GitHub Actions](docs/github-actions.md)。
 
 ## 当前目录
 

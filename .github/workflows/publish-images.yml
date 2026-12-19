@@ -1,0 +1,61 @@
+name: Publish MV200 images
+
+on:
+  workflow_run:
+    workflows: [Build MV200 images]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Build MV200 images run ID to publish
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-images-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Validate successful source build and image artifact set
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+        run: python3 scripts/ci/publish-release.py resolve --run-id "$BUILD_RUN_ID"
+      - name: Download verified image archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.build.outputs.run_id }}
+          pattern: '*-mv200'
+          merge-multiple: true
+          path: artifacts/release
+      - name: Prepare archive verifier
+        run: |
+          if ! command -v zstd >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends zstd
+          fi
+      - name: Verify archives and publish complete Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/publish-release.py publish
