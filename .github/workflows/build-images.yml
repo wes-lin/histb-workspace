@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mv200-images
+  group: mv200-images-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 defaults:
@@ -38,6 +38,9 @@ jobs:
     name: Shared SDK
     runs-on: ubuntu-22.04
     timeout-minutes: 180
+    concurrency:
+      group: sdk-environment-${{ github.repository }}
+      cancel-in-progress: false
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       formats: ${{ steps.plan.outputs.formats }}
@@ -137,6 +140,11 @@ jobs:
           path: cache/sdk-environment
           key: ${{ needs.sdk.outputs.sdk_key }}
           fail-on-cache-miss: true
+      - name: Install Samba parser generator
+        if: matrix.system == 'emuelec'
+        run: |
+          sudo apt-get install -y --no-install-recommends libparse-yapp-perl
+          perl -MParse::Yapp::Driver -e 'Parse::Yapp::Driver->VERSION(1.05)'
       - name: Verify cached SDK and pinned sources
         run: |
           python3 scripts/ci/images.py restore-sdk

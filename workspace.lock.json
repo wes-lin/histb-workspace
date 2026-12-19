@@ -24,7 +24,7 @@
       "path": "sources/emuelec",
       "legacy_path": "emuelec-for-hi3798",
       "url": "https://github.com/wes-lin/emuelec-for-hi3798.git",
-      "revision": "ad291e0172e64c0b136eb2e9ba59324e62aaa40c"
+      "revision": "bcfe6139fa19fdec2e46e70f786ec7e23565127f"
     },
     "sdlpal": {
       "path": "sources/sdlpal",
