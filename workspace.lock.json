@@ -36,7 +36,7 @@
       "path": "sources/revc",
       "legacy_path": "revc-for-hi3798",
       "url": "https://github.com/wes-lin/revc-for-hi3798.git",
-      "revision": "bf61e68e4fb8eb956d3d6449c2cc3f80447832b5"
+      "revision": "2c75cd1b48fd8653c61ea52ad916142aebfea0c8"
     },
     "linux": {
       "path": "sources/sdk/source/kernel/linux-6.12.y",
