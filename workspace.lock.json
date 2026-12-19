@@ -6,7 +6,7 @@
       "path": "sources/sdk",
       "legacy_path": "HiSTBLinuxV100R005C00SPC060-6.12",
       "url": "https://github.com/wes-lin/HiSTBLinuxV100R005C00SPC060-6.12.git",
-      "revision": "c8c513e3c987111e415c775cd4d7ec93d6d0f9af"
+      "revision": "76bd9bab2962f9e1404456fde8ec553721c57d11"
     },
     "debian": {
       "path": "sources/debian",
@@ -24,7 +24,7 @@
       "path": "sources/emuelec",
       "legacy_path": "emuelec-for-hi3798",
       "url": "https://github.com/wes-lin/emuelec-for-hi3798.git",
-      "revision": "d41ea4d1b7270449fceaec4a180743eca7049d0c"
+      "revision": "bf203ed061257b9ea5117c482989dbec026be026"
     },
     "sdlpal": {
       "path": "sources/sdlpal",

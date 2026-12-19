@@ -31,7 +31,8 @@ GitHub 的缓存容量与产物保留受账户规则限制。下载包和 SDK �
 ## 首次构建
 
 首次没有缓存，需要浅克隆源码、获取 SDK 的 Git LFS 文件、安装固定版本 GCC12，
-从源码准备厂商用户库、BusyBox rootfs、bootloader 支持库、BL31 和媒体驱动。
+从源码准备厂商用户库（含 zlib、FreeType、JPEG/PNG、OpenSSL 和音频编解码库）、
+BusyBox rootfs、bootloader 支持库、BL31 和媒体驱动。
 生产内核配置在 SDK 的 `configs/hi3798mv200/linux612_defconfig`；不依赖开发机的
 `out/` 副本。后续构建可复用已校验的环境。
 
