@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 SYSTEMS = ('debian', 'hisielec', 'emuelec')
@@ -146,6 +147,18 @@ def check_uploaded(release, assets):
             raise ValueError('Uploaded asset digest mismatch: ' + path.name)
 
 
+def wait_for_release(repository, tag):
+    # A newly created draft can briefly be absent from both the tag lookup and
+    # authenticated listings. Do not recreate it or dereference a missing result.
+    for attempt in range(17):
+        release = existing_release(repository, tag)
+        if release is not None:
+            return release
+        if attempt < 16:
+            time.sleep(5)
+    raise RuntimeError('Created Release is not yet visible; retry publication: ' + tag)
+
+
 def publish(directory):
     context = json.loads(CONTEXT.read_text())
     release, formats, reports = validate_assets(directory, context)
@@ -170,7 +183,7 @@ def publish(directory):
     if current is None:
         gh('release', 'create', tag, '--repo', repository, '--target', context['commit'],
            '--title', title, '--notes-file', notes, '--draft')
-        current = existing_release(repository, tag)
+        current = wait_for_release(repository, tag)
     if current['target_commitish'] != context['commit']:
         raise ValueError('Existing Release targets another source commit')
     tagged = optional_api(f'repos/{repository}/git/ref/tags/{tag}')
