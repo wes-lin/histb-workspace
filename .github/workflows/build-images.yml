@@ -145,6 +145,11 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends libparse-yapp-perl
           perl -MParse::Yapp::Driver -e 'Parse::Yapp::Driver->VERSION(1.05)'
+      - name: Install HisiELEC startup image dependency
+        if: matrix.system == 'hisielec'
+        run: |
+          sudo apt-get install -y --no-install-recommends python3-pil
+          python3 -c 'from PIL import Image'
       - name: Verify cached SDK and pinned sources
         run: |
           python3 scripts/ci/images.py restore-sdk

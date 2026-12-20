@@ -18,13 +18,13 @@
       "path": "sources/hisielec",
       "legacy_path": "HisiELEC",
       "url": "https://github.com/wes-lin/HisiELEC.git",
-      "revision": "3ad90beebe49ad3a8c8cbbf6070499bc1bff24ea"
+      "revision": "18ce2a304b1634f3ad28b31fe1f2fb866a3b1924"
     },
     "emuelec": {
       "path": "sources/emuelec",
       "legacy_path": "emuelec-for-hi3798",
       "url": "https://github.com/wes-lin/emuelec-for-hi3798.git",
-      "revision": "bcfe6139fa19fdec2e46e70f786ec7e23565127f"
+      "revision": "03823877f938637946c76b4fe82628c3ab22ab8d"
     },
     "sdlpal": {
       "path": "sources/sdlpal",
