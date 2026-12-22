@@ -42,7 +42,7 @@
       "path": "sources/nfs3",
       "legacy_path": "nfs3-for-hi3798",
       "url": "https://github.com/wes-lin/nfs3-for-hi3798.git",
-      "revision": "5cd679755dc9189c83f971e94717ddbadb5b74d8"
+      "revision": "0a11b58b582b0323f2b3836d6e41c46f5b650068"
     },
     "linux": {
       "path": "sources/sdk/source/kernel/linux-6.12.y",
