@@ -13,7 +13,7 @@ make menuconfig
 make plan SYSTEMS="debian hisielec emuelec" OUTPUTS="partitions disk"
 make all SYSTEMS="debian hisielec emuelec" OUTPUTS="partitions disk" JOBS=4
 make debian emuelec JOBS=4
-make sdlpal revc REUSE_SDK=1 JOBS=4
+make sdlpal revc nfs3 REUSE_SDK=1 JOBS=4
 ```
 
 `make menuconfig` 写入工作区的 `build.config`。无交互终端时使用 `make defconfig`；
@@ -48,13 +48,15 @@ flowchart TD
   SDK --> Runtime[公共 SDL2 / ALSA]
   Runtime --> PAL[SDLPAL]
   Runtime --> VC[reVC]
+  Runtime --> NFS[NFS3]
   SDK --> Emu[EmuELEC 镜像]
   PAL --> Emu
   VC --> Emu
+  NFS --> Emu
 ```
 
 HisiELEC 扩展软件包基础系统，不依赖完整 Debian 成品镜像。公共运行库输出在
-`staging/runtime/`，两个游戏的独立安装包输出在 `staging/ports/`；
+`staging/runtime/`，三个游戏的独立安装包输出在 `staging/ports/`；
 EmuELEC 负责安装映射、前端菜单与会话管理。
 
 ## 镜像输出

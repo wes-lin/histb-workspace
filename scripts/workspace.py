@@ -11,7 +11,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OVERRIDES = {'sdk':'HISTB_SDK_ROOT','debian':'HISTB_DEBIAN_ROOT','hisielec':'HISTB_HISIELEC_ROOT',
-             'emuelec':'HISTB_EMUELEC_PROJECT','sdlpal':'HISTB_SDLPAL_ROOT','revc':'HISTB_REVC_ROOT'}
+             'emuelec':'HISTB_EMUELEC_PROJECT','sdlpal':'HISTB_SDLPAL_ROOT','revc':'HISTB_REVC_ROOT',
+             'nfs3':'HISTB_NFS3_ROOT'}
 
 def manifest():
     return json.loads((ROOT / 'workspace.lock.json').read_text())

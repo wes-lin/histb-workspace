@@ -1,7 +1,7 @@
 # HiSTB 工作区
 
 本仓库负责多个项目的版本引用、公共开发运行库、构建顺序和发布。
-SDK、Debian、HisiELEC、EmuELEC、仙剑、reVC 分别维护各自源码。
+SDK、Debian、HisiELEC、EmuELEC、仙剑、reVC、NFS3 分别维护各自源码。
 构建参数、依赖图和镜像容量规则见 [构建说明](docs/build.md)。
 GitHub 托管 Ubuntu 的镜像构建、缓存及 Releases 自动发布见 [GitHub Actions](docs/github-actions.md)。
 
@@ -13,6 +13,7 @@ GitHub 托管 Ubuntu 的镜像构建、缓存及 Releases 自动发布见 [GitHu
 - `sources/emuelec`：ES、RetroArch、核心、系统运行时和 Ports 集成。
 - `sources/sdlpal`：独立仙剑移植工程。
 - `sources/revc`：独立罪恶都市移植工程，包含其专用 SDL2/GLES2 适配。
+- `sources/nfs3`：独立极品飞车 3：热力追踪移植工程，包含 MV200 SDL2/GLES2 平台层。
 - `sources/sdk/source/kernel/linux-6.12.y`：单独锁定的内核 Git 仓库。
 
 现有检出目录保留原名，`sources/` 是稳定入口的符号链接，避免破坏已验证构建缓存
@@ -25,7 +26,7 @@ GitHub 托管 Ubuntu 的镜像构建、缓存及 Releases 自动发布见 [GitHu
 python3 scripts/workspace.py status
 make menuconfig
 make plan SYSTEMS="debian hisielec emuelec"
-make sdlpal revc REUSE_SDK=1 JOBS=4
+make sdlpal revc nfs3 REUSE_SDK=1 JOBS=4
 make hisielec REUSE_SDK=1 REUSE_KODI=1
 make emuelec REUSE_SDK=1
 ```
@@ -37,9 +38,10 @@ make emuelec REUSE_SDK=1
 HisiELEC 追加 Debian 基础系统的软件包，再进行自己的 rootfs 适配和 Kodi 组装；
 单独构建 HisiELEC 不会先生成 Debian 分区包或整盘镜像。
 
-仙剑和 reVC 先消费公共平台的工具链/sysroot，以及 `packages/runtime` 生成的
+仙剑、reVC 和 NFS3 先消费公共平台的工具链/sysroot，以及 `packages/runtime` 生成的
 SDL2/ALSA 开发前缀，不读取 EmuELEC 的编译目录。EmuELEC 安装独立游戏包，
 维护菜单、手柄选择、音频会话锁和帧缓冲恢复。reVC 的专用 SDL2 仅位于 reVC 包内。
+NFS3 使用公共 SDL2 的 Mali fbdev 构建，游戏数据由用户自备，不进入仓库或安装包。
 
 ## 构建数据
 
@@ -80,7 +82,8 @@ python3 scripts/workspace.py bootstrap    # 创建缺失引用/检出，不切�
 [HisiELEC](https://github.com/wes-lin/HisiELEC)、
 [EmuELEC](https://github.com/wes-lin/emuelec-for-hi3798)、
 [仙剑](https://github.com/wes-lin/sdlpal-for-hi3798)、
-[reVC](https://github.com/wes-lin/revc-for-hi3798)。
+[reVC](https://github.com/wes-lin/revc-for-hi3798)、
+[NFS3](https://github.com/wes-lin/nfs3-for-hi3798)。
 
 原始修改备份位置记录在 `build/repository-layout-recovery.txt`，备份含原提交、
 tracked diff 和未跟踪源码，不提交私人凭据、游戏资源或大型构建输出。

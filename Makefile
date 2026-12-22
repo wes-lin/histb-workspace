@@ -78,7 +78,7 @@ endif
 HISIELEC_SLIM ?= $(if $(filter 1,$(HAS_MENU)),$(if $(filter y,$(CFG_HISIELEC_SLIM)),1,0),1)
 HISIELEC_BASE_SIZE_MIB ?= $(strip $(if $(filter 1,$(HAS_MENU)),$(if $(CFG_HISIELEC_BASE_SIZE_MIB),$(CFG_HISIELEC_BASE_SIZE_MIB),1024),1024))
 
-SYSTEM_TARGETS := sdk runtime sdlpal revc debian-base debian kodi hisielec-base hisielec emuelec
+SYSTEM_TARGETS := sdk runtime sdlpal revc nfs3 debian-base debian kodi hisielec-base hisielec emuelec
 EXPLICIT_SYSTEMS := $(filter $(SYSTEM_TARGETS),$(MAKECMDGOALS))
 SELECTED_SYSTEMS := $(if $(EXPLICIT_SYSTEMS),$(EXPLICIT_SYSTEMS),$(SYSTEMS))
 

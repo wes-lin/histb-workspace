@@ -38,6 +38,12 @@
       "url": "https://github.com/wes-lin/revc-for-hi3798.git",
       "revision": "2c75cd1b48fd8653c61ea52ad916142aebfea0c8"
     },
+    "nfs3": {
+      "path": "sources/nfs3",
+      "legacy_path": "nfs3-for-hi3798",
+      "url": "https://github.com/wes-lin/nfs3-for-hi3798.git",
+      "revision": "3351bebc6cf4f90542fab472fe4940fab5931c24"
+    },
     "linux": {
       "path": "sources/sdk/source/kernel/linux-6.12.y",
       "url": "https://github.com/wes-lin/linux-hi3798.git",

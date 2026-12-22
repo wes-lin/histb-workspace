@@ -24,7 +24,8 @@ DEPENDENCIES = {
     'runtime': ('sdk',),
     'sdlpal': ('runtime',),
     'revc': ('runtime',),
-    'emuelec': ('sdk', 'sdlpal', 'revc'),
+    'nfs3': ('runtime',),
+    'emuelec': ('sdk', 'sdlpal', 'revc', 'nfs3'),
     'all': ('debian', 'hisielec', 'emuelec'),
 }
 
@@ -69,7 +70,8 @@ class Build:
         self.base = Path(self.env.get('HISTB_DEBIAN_BASE_IMAGE', self.work / 'artifacts/debian-base/bookworm-arm64.img')).resolve()
         self.hisi_base = Path(self.env.get('HISIELEC_BASE_IMAGE', self.work / 'artifacts/hisielec-base/bookworm-arm64.img')).resolve()
         self.env.update(HISTB_WORKSPACE_ROOT=str(WORKSPACE), HISTB_SDLPAL_ROOT=str(repository("sdlpal")),
-                        HISTB_REVC_ROOT=str(repository("revc")), HISTB_WORK_ROOT=str(self.work), HISTB_SDK_ROOT=str(SDK),
+                        HISTB_REVC_ROOT=str(repository("revc")), HISTB_NFS3_ROOT=str(repository("nfs3")),
+                        HISTB_WORK_ROOT=str(self.work), HISTB_SDK_ROOT=str(SDK),
                         HISIELEC_SDK=str(SDK), HISIELEC_WORK=str(self.appwork),
                         HISIELEC_DEBIAN_PROJECT=str(self.debian), HISTB_PLATFORM_WORK=str(self.platform),
                         HISTB_TARGET='mv200', HISTB_KERNEL_SERIES='6.12',
@@ -192,7 +194,7 @@ class Build:
             self.run('bash', self.hisi / 'scripts/assemble-image.sh', cwd=self.hisi)
         elif name == 'runtime':
             self.run('bash', WORKSPACE / 'packages/runtime/build.sh', cwd=WORKSPACE)
-        elif name in ('sdlpal', 'revc'):
+        elif name in ('sdlpal', 'revc', 'nfs3'):
             self.run('bash', repository(name) / 'build.sh', cwd=repository(name))
         elif name == 'emuelec':
             self.run('bash', self.emu / 'scripts/fetch-sources.sh', cwd=self.emu)

@@ -39,6 +39,7 @@ class BuildGraphTests(unittest.TestCase):
         self.assertNotIn('debian', module.ordered(['hisielec']))
         self.assertLess(order.index('sdlpal'), order.index('emuelec'))
         self.assertLess(order.index('revc'), order.index('emuelec'))
+        self.assertLess(order.index('nfs3'), order.index('emuelec'))
         self.assertLess(order.index('hisielec-base'), order.index('hisielec'))
         self.assertLess(order.index('kodi'), order.index('hisielec'))
         self.assertNotIn('debian', module.ordered(['emuelec']))
@@ -125,7 +126,7 @@ class BuildGraphTests(unittest.TestCase):
             result = subprocess.run(['make', '-f', str(SDK / 'Makefile.systems'), 'plan',
                                      'CONFIG=' + str(config), 'WORK_ROOT=' + temporary],
                                     text=True, capture_output=True, check=True)
-            self.assertIn('sdk -> runtime -> sdlpal -> revc -> emuelec', result.stdout)
+            self.assertIn('sdk -> runtime -> sdlpal -> revc -> nfs3 -> emuelec', result.stdout)
             self.assertIn('Image outputs: rootfs', result.stdout)
             self.assertNotIn('[debian]', result.stdout)
             self.assertEqual(build_outputs := list(Path(temporary).iterdir()), [config])
