@@ -24,25 +24,25 @@
       "path": "sources/emuelec",
       "legacy_path": "emuelec-for-hi3798",
       "url": "https://github.com/wes-lin/emuelec-for-hi3798.git",
-      "revision": "8ed6a4b89766ab153a29ac049cdda2013e7842a9"
+      "revision": "d34b54210b23db790441d62f615d65ca8c0ab586"
     },
     "sdlpal": {
       "path": "sources/sdlpal",
       "legacy_path": "sdlpal-for-hi3798",
       "url": "https://github.com/wes-lin/sdlpal-for-hi3798.git",
-      "revision": "d1cd9917224d2cde1ae388ee05796e210411c47f"
+      "revision": "5a696d4b427828c0549e6c90fd05b95f565d9cff"
     },
     "revc": {
       "path": "sources/revc",
       "legacy_path": "revc-for-hi3798",
       "url": "https://github.com/wes-lin/revc-for-hi3798.git",
-      "revision": "2c75cd1b48fd8653c61ea52ad916142aebfea0c8"
+      "revision": "37a056943072b3afd78ef1bd2af4427f8c0f306c"
     },
     "nfs3": {
       "path": "sources/nfs3",
       "legacy_path": "nfs3-for-hi3798",
       "url": "https://github.com/wes-lin/nfs3-for-hi3798.git",
-      "revision": "0a11b58b582b0323f2b3836d6e41c46f5b650068"
+      "revision": "dd26ec42b54760ea1d9aa06dcd63d61ed4bcbd4f"
     },
     "linux": {
       "path": "sources/sdk/source/kernel/linux-6.12.y",
