@@ -25,7 +25,7 @@ DEPENDENCIES = {
     'sdlpal': ('runtime',),
     'revc': ('runtime',),
     'nfs3': ('runtime',),
-    'emuelec': ('sdk', 'sdlpal', 'revc', 'nfs3'),
+    'emuelec': ('sdk',),
     'all': ('debian', 'hisielec', 'emuelec'),
 }
 
@@ -69,8 +69,7 @@ class Build:
         self.appwork = Path(self.env.get('HISIELEC_WORK', self.work / 'build/hisielec')).resolve()
         self.base = Path(self.env.get('HISTB_DEBIAN_BASE_IMAGE', self.work / 'artifacts/debian-base/bookworm-arm64.img')).resolve()
         self.hisi_base = Path(self.env.get('HISIELEC_BASE_IMAGE', self.work / 'artifacts/hisielec-base/bookworm-arm64.img')).resolve()
-        self.env.update(HISTB_WORKSPACE_ROOT=str(WORKSPACE), HISTB_SDLPAL_ROOT=str(repository("sdlpal")),
-                        HISTB_REVC_ROOT=str(repository("revc")), HISTB_NFS3_ROOT=str(repository("nfs3")),
+        self.env.update(HISTB_WORKSPACE_ROOT=str(WORKSPACE),
                         HISTB_WORK_ROOT=str(self.work), HISTB_SDK_ROOT=str(SDK),
                         HISIELEC_SDK=str(SDK), HISIELEC_WORK=str(self.appwork),
                         HISIELEC_DEBIAN_PROJECT=str(self.debian), HISTB_PLATFORM_WORK=str(self.platform),

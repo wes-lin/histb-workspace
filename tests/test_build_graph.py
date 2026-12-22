@@ -37,12 +37,17 @@ class BuildGraphTests(unittest.TestCase):
         self.assertLess(order.index('sdk'), order.index('debian'))
         self.assertLess(order.index('debian-base'), order.index('hisielec-base'))
         self.assertNotIn('debian', module.ordered(['hisielec']))
-        self.assertLess(order.index('sdlpal'), order.index('emuelec'))
-        self.assertLess(order.index('revc'), order.index('emuelec'))
-        self.assertLess(order.index('nfs3'), order.index('emuelec'))
+        self.assertLess(order.index('sdk'), order.index('emuelec'))
         self.assertLess(order.index('hisielec-base'), order.index('hisielec'))
         self.assertLess(order.index('kodi'), order.index('hisielec'))
         self.assertNotIn('debian', module.ordered(['emuelec']))
+        emuelec_order = module.ordered(['emuelec'])
+        for port in ('sdlpal', 'revc', 'nfs3'):
+            self.assertNotIn(port, emuelec_order)
+        ports_order = module.ordered(['sdlpal', 'revc', 'nfs3'])
+        self.assertLess(ports_order.index('runtime'), ports_order.index('sdlpal'))
+        self.assertLess(ports_order.index('runtime'), ports_order.index('revc'))
+        self.assertLess(ports_order.index('runtime'), ports_order.index('nfs3'))
 
     def test_every_consumer_gets_the_same_isolated_candidate(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {'HISTB_PLATFORM_WORK': temp + '/isolated'}):
@@ -119,6 +124,12 @@ class BuildGraphTests(unittest.TestCase):
         self.assertIn('--outputs disk', result.stdout)
         self.assertIn('--reuse-sdk', result.stdout)
 
+    def test_standalone_port_targets_remain_optional_builds(self):
+        self.assertEqual(module.ordered(['nfs3']), ['sdk', 'runtime', 'nfs3'])
+        self.assertEqual(module.ordered(['sdlpal']), ['sdk', 'runtime', 'sdlpal'])
+        self.assertEqual(module.ordered(['revc']), ['sdk', 'runtime', 'revc'])
+        self.assertEqual(module.ordered(['emuelec']), ['sdk', 'emuelec'])
+
     def test_make_configuration_selects_systems_and_output_formats(self):
         with tempfile.TemporaryDirectory() as temporary:
             config = Path(temporary) / 'config.mk'
@@ -126,7 +137,10 @@ class BuildGraphTests(unittest.TestCase):
             result = subprocess.run(['make', '-f', str(SDK / 'Makefile.systems'), 'plan',
                                      'CONFIG=' + str(config), 'WORK_ROOT=' + temporary],
                                     text=True, capture_output=True, check=True)
-            self.assertIn('sdk -> runtime -> sdlpal -> revc -> nfs3 -> emuelec', result.stdout)
+            self.assertIn('sdk -> emuelec', result.stdout)
+            self.assertNotIn('sdlpal', result.stdout)
+            self.assertNotIn('revc', result.stdout)
+            self.assertNotIn('nfs3', result.stdout)
             self.assertIn('Image outputs: rootfs', result.stdout)
             self.assertNotIn('[debian]', result.stdout)
             self.assertEqual(build_outputs := list(Path(temporary).iterdir()), [config])

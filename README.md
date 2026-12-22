@@ -26,9 +26,9 @@ GitHub 托管 Ubuntu 的镜像构建、缓存及 Releases 自动发布见 [GitHu
 python3 scripts/workspace.py status
 make menuconfig
 make plan SYSTEMS="debian hisielec emuelec"
-make sdlpal revc nfs3 REUSE_SDK=1 JOBS=4
-make hisielec REUSE_SDK=1 REUSE_KODI=1
 make emuelec REUSE_SDK=1
+make sdlpal revc nfs3 REUSE_SDK=1 JOBS=4  # 独立游戏包，不参与 emuelec 镜像
+make hisielec REUSE_SDK=1 REUSE_KODI=1
 ```
 
 当前统一构建针对 MV200 / Linux 6.12；MV100 / 4.4 保留旧工程和构建入口。
@@ -39,9 +39,11 @@ HisiELEC 追加 Debian 基础系统的软件包，再进行自己的 rootfs 适�
 单独构建 HisiELEC 不会先生成 Debian 分区包或整盘镜像。
 
 仙剑、reVC 和 NFS3 先消费公共平台的工具链/sysroot，以及 `packages/runtime` 生成的
-SDL2/ALSA 开发前缀，不读取 EmuELEC 的编译目录。EmuELEC 安装独立游戏包，
-维护菜单、手柄选择、音频会话锁和帧缓冲恢复。reVC 的专用 SDL2 仅位于 reVC 包内。
-NFS3 使用公共 SDL2 的 Mali fbdev 构建，游戏数据由用户自备，不进入仓库或安装包。
+SDL2/ALSA 开发前缀，不读取 EmuELEC 的编译目录。三个游戏包均由各自独立仓库构建，
+单独部署到设备，不进入 EmuELEC 系统镜像构建或发布包。EmuELEC 只提供公共 Ports
+dispatcher、菜单扫描规则、控制器、音频会话锁和帧缓冲恢复能力。reVC 的专用 SDL2
+仅位于 reVC 包内；NFS3 使用公共 SDL2 的 Mali fbdev 构建，游戏数据由用户自备，
+不进入仓库或安装包。
 
 ## 构建数据
 
