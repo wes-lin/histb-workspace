@@ -1,0 +1,5 @@
+# Placeholder factory values. Copy to build/deviceinfo.local and fill real values.
+MAC=FFFFFFFFFFFF
+SN=1d000021
+OUI=00000003
+HW=00000001

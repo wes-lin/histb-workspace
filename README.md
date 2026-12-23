@@ -4,6 +4,8 @@
 SDK、Debian、HisiELEC、EmuELEC、仙剑、reVC、NFS3 分别维护各自源码。
 构建参数、依赖图和镜像容量规则见 [构建说明](docs/build.md)。
 GitHub 托管 Ubuntu 的镜像构建、缓存及 Releases 自动发布见 [GitHub Actions](docs/github-actions.md)。
+eMMC p7 deviceinfo 分区的记录格式、生成/校验/板上修改工具见
+[deviceinfo 分区与修改工具](docs/deviceinfo.md)。
 
 ## 当前目录
 

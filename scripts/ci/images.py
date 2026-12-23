@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -142,6 +143,20 @@ def verify_images(system):
             for file in ('hi_kernel.bin', 'fastboot.bin', 'bootargs.bin'):
                 if digest(folder / 'partitions' / file) != digest(candidate() / file):
                     raise ValueError('Partition package platform mismatch: ' + file)
+            deviceinfo = folder / 'partitions/deviceinfo.img'
+            if not deviceinfo.is_file() or deviceinfo.stat().st_size != 512 * 1024:
+                raise ValueError('Partition package lacks a 512 KiB deviceinfo.img')
+            common = candidate() / 'deviceinfo.img'
+            if not common.is_file() or digest(deviceinfo) != digest(common):
+                raise ValueError('Partition package deviceinfo differs from common package')
+            tree = ET.fromstring((folder / 'partitions/emmc_partitions.xml').read_text(encoding='utf-8'))
+            parts = {part.attrib.get('PartitionName'): part.attrib for part in tree}
+            layout = parts.get('deviceinfo', {})
+            if (layout.get('Start') != '46M' or layout.get('Length') != '4M'
+                    or layout.get('SelectFile') != 'deviceinfo.img'):
+                raise ValueError('Partition map lacks the 4 MiB p7 deviceinfo partition')
+            if parts.get('rootfs', {}).get('Start') != '50M':
+                raise ValueError('Partition map rootfs does not start at 50 MiB (p8)')
         else:
             image = folder / meta['disk_image']
             with image.open('rb') as stream, raw.open('wb') as out:
