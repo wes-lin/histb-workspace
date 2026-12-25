@@ -145,15 +145,17 @@ def verify_images(system):
                 if digest(folder / 'partitions' / file) != digest(candidate() / file):
                     raise ValueError('Partition package platform mismatch: ' + file)
             with tempfile.TemporaryDirectory(prefix='ci-rootfs-') as inner:
-                for name in ('/usr/sbin/histb-system-switch', '/usr/sbin/histb-resize-root'):
-                    meta = run('debugfs', '-R', 'stat ' + name, raw).stdout
-                    if 'Mode:  0755' not in meta:
-                        raise ValueError('Shared helper is missing or not executable: ' + name)
-                for name in ('/etc/histb-bootargs-auto.bin', '/etc/histb-bootargs-force-emmc.bin'):
+                for helper in ('/usr/sbin/histb-system-switch', '/usr/sbin/histb-resize-root'):
+                    stat = run('debugfs', '-R', 'stat ' + helper, raw,
+                               capture_output=True, text=True).stdout
+                    if 'Mode:  0755' not in stat:
+                        raise ValueError('Shared helper is missing or not executable: ' + helper)
+                for blob_name in ('/etc/histb-bootargs-auto.bin',
+                                  '/etc/histb-bootargs-force-emmc.bin'):
                     blob = Path(inner) / 'blob'
-                    images.image_file(raw, name, blob)
+                    images.image_file(raw, blob_name, blob)
                     if blob.stat().st_size != 64 * 1024:
-                        raise ValueError('Shared bootargs image is not 64 KiB: ' + name)
+                        raise ValueError('Shared bootargs image is not 64 KiB: ' + blob_name)
             deviceinfo = folder / 'partitions/deviceinfo.img'
             if not deviceinfo.is_file() or deviceinfo.stat().st_size != 512 * 1024:
                 raise ValueError('Partition package lacks a 512 KiB deviceinfo.img')
