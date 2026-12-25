@@ -48,6 +48,16 @@ dispatcher、菜单扫描规则（只识别顶层 `.run` 入口）、控制器�
 仅位于 reVC 包内；NFS3 使用公共 SDL2 的 Mali fbdev 构建，游戏数据由用户自备，
 不进入仓库或安装包。
 
+## 内部与外部系统切换
+
+所有系统共用同一个启动介质顺序：USB → TF → eMMC。公共镜像打包器给每个 rootfs
+注入 `/usr/sbin/histb-system-switch` 和两份 64 KiB bootargs 镜像
+（`/etc/histb-bootargs-auto.bin`、`/etc/histb-bootargs-force-emmc.bin`）。
+在 HisiELEC 或 EmuELEC 的关机菜单中执行“切换到外部/内部系统”会改写 eMMC p2
+的 bootargs 并重启；从内部系统启动时由 `histb-resize-root` 自动恢复默认顺序，
+因此切换只生效一次，之后重启重新按 USB → TF → eMMC 启动。详见
+SDK [公共平台](https://github.com/wes-lin/HiSTBLinuxV100R005C00SPC060-6.12/blob/main/docs/common-platform.md)。
+
 ## 构建数据
 
 | 目录 | 内容 |
@@ -90,5 +100,5 @@ python3 scripts/workspace.py bootstrap    # 创建缺失引用/检出，不切�
 [reVC](https://github.com/wes-lin/revc-for-hi3798)、
 [NFS3](https://github.com/wes-lin/nfs3-for-hi3798)。
 
-原始修改备份位置记录在 `build/repository-layout-recovery.txt`，备份含原提交、
-tracked diff 和未跟踪源码，不提交私人凭据、游戏资源或大型构建输出。
+构建不提交私人凭据、游戏资源或大型构建输出；设备相关的真实 MAC/SN 放在被忽略的
+`build/deviceinfo.local`。

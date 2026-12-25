@@ -83,7 +83,8 @@ HW=00000001
 - SDK 6.12 平台包：`HiSTBLinuxV100R005C00SPC060-6.12/scripts/kernel612/build/platform-package.py`
   生成公共包中的 `deviceinfo.img`；
 - EmuELEC 4.4 集成：`emuelec-for-hi3798/port/prepare-sdk-integration.sh` 在 MV200
-  时生成 `image/emmc_image/deviceinfo.img`；
+  4.4 时生成 `image/emmc_image/deviceinfo.img`；6.12 平台改用公共包生成的
+  `deviceinfo.img`，不在 EmuELEC 内另生成一份；
 - 公共打包器 `scripts/images/package.py` 把 512 KiB 的 `deviceinfo.img` 放进
   `partitions/`，对应 `emmc_partitions.xml` 的 p7；CI 的 `scripts/ci/images.py`
   会比对分区包与公共包中的 `deviceinfo.img` 是否同一份。
@@ -120,7 +121,8 @@ histb-deviceinfo validate
 histb-deviceinfo apply-mac eth0
 ```
 
-`--help` 里的 `setFIELD VALUE` 是笔误，实际命令是 `set MAC|SN|OUI|HW VALUE`。
+`--help` 里的 `setFIELD VALUE` 是工具自身的文案笔误，实际命令是
+`set MAC|SN|OUI|HW VALUE`。
 
 注意：写入（`set`/`import`）是读-改-写，要求分区开头已经是一条**合法**记录。
 如果 p7 全是 `0xFF` 或记录损坏，写入会报 `invalid deviceinfo image` 而失败；
@@ -139,8 +141,8 @@ sync
   `apply-mac` 直接通过 `SIOCSIFHWADDR` 设置 MAC，不依赖 iproute2。
   该单元同时挂到 `multi-user.target` 和 `network-pre.target`：ifupdown 的
   `networking.service` / `ifup@.service` 只 `After=network-pre.target`，
-  `network-pre.target` 本身没有任何单元 `Wants`，因此仅靠 `WantedBy=network-pre.target`
-  不会在启动时被拉起（已实测）。
+  `network-pre.target` 本身没有任何单元 `Wants`，因此仅靠
+  `WantedBy=network-pre.target` 不会在启动时被拉起。
 - **EmuELEC**：`/etc/init.d/S81histb-network` 的 `apply_deviceinfo_mac` 在启动
   网络前读取 `histb-deviceinfo get mac`，用 `ifconfig hw ether` 设置。
 
