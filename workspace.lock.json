@@ -6,25 +6,25 @@
       "path": "sources/sdk",
       "legacy_path": "HiSTBLinuxV100R005C00SPC060-6.12",
       "url": "https://github.com/wes-lin/HiSTBLinuxV100R005C00SPC060-6.12.git",
-      "revision": "c4729b4bc96844cb393e9bfab3fd1bdd88c0472b"
+      "revision": "cedf25e917169200804e0dd1e6e826b7881a27b5"
     },
     "debian": {
       "path": "sources/debian",
       "legacy_path": "debian-for-hi3798",
       "url": "https://github.com/wes-lin/debian-for-hi3798.git",
-      "revision": "8e65d23d48744d9e26f88cd1a4b8246e9f4188dc"
+      "revision": "27a7a097caa467b8385163ad74a09dcee86b3e63"
     },
     "hisielec": {
       "path": "sources/hisielec",
       "legacy_path": "HisiELEC",
       "url": "https://github.com/wes-lin/HisiELEC.git",
-      "revision": "d7401f960c2dd1c6f788c42b1114ba94a8a7c4b7"
+      "revision": "fdae87c03c691cb5f74ef7e7aa0820d014d1f19f"
     },
     "emuelec": {
       "path": "sources/emuelec",
       "legacy_path": "emuelec-for-hi3798",
       "url": "https://github.com/wes-lin/emuelec-for-hi3798.git",
-      "revision": "590139af82bd30f47fae01de36d12fe79c0b26d6"
+      "revision": "5f01442acd73fa8a59928b5e96b3ca1d3403c410"
     },
     "sdlpal": {
       "path": "sources/sdlpal",
