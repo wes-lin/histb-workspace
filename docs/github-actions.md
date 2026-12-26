@@ -4,29 +4,48 @@
 选择 **Run workflow**。任务运行在 GitHub 托管的 `ubuntu-22.04`，不需要自建 runner
 或个人 SSH 密钥，也不连接设备。
 
-可以选择 Debian、HisiELEC、EmuELEC 或全部系统，以及 eMMC 分区包、USB/TF 通用
+可以选择 `auto`、Debian、HisiELEC、EmuELEC 或全部系统，以及 eMMC 分区包、USB/TF 通用
 整盘镜像或两者。每个系统单独构建，公共 SDK 先构建一次，随后复用。
 每个任务使用源码锁中的准确提交，构建过程中不跟踪上游最新分支。
 
-## 两层缓存
+`auto` 会把当前 `workspace.lock.json` 与最近一次 Release 附带的
+`workspace.lock.json` 对比：只有 SDK 或 Linux 内核提交变化才重编全部系统；
+仅 `emuelec` 变化只构建 EmuELEC，仅 `hisielec` 变化只构建 HisiELEC，`debian`
+变化同时重建 Debian 与 HisiELEC。无法读取上一个 Release（首次运行、无 Release
+或附件缺失）时回退为构建全部系统。`all` 始终构建全部系统。
+
+## 缓存
 
 1. **下载缓存**保存锁定版本的工具链、Debian keyring 和应用源码归档。
-   下载文件在使用前由对应配方校验，源码包仍必须匹配 SHA-256。
+   下载文件在使用前由对应配方校验，源码包仍必须匹配 SHA-256。应用下载缓存按系统
+   独立保存，键只包含该系统自身的锁文件（HisiELEC 为 `sources.lock.json` 与 Kodi
+   依赖/准备脚本，EmuELEC 为 `SOURCES.lock`、`ppsspp-sources.json` 与 `env.sh`）；
+   恢复时允许用同类前缀回退，但每个归档仍逐个校验。
 2. **SDK 编译环境缓存**保存 SDK/Linux 源码、工具链、厂商库、初始化目录及公共
-   内核包。键包含 SDK 和 Linux 提交、工具链锁、CI 准备脚本以及构建目录身份；
-   仅改 HisiELEC/EmuELEC 等应用不会使 SDK 缓存失效。
+   内核包。键只包含 SDK 和 Linux 提交、工具链锁（`scripts/ci/SOURCES.lock`）、
+   构建目录身份和主机标识；CI 脚本或应用仓库的修改不会使 SDK 缓存失效，需要
+   主动失效时递增 `scripts/ci/images.py` 中的 `SDK_CACHE_FORMAT`。
+3. **基础镜像缓存**保存 `artifacts/debian-base/bookworm-arm64.img` 与
+   `artifacts/hisielec-base/bookworm-arm64.img` 及其 `.json` 回执。Debian 基础
+   镜像键来自 `configs/base/bookworm.json`、`make_base.py` 与 `rootfs/` 内容，
+   按月份滚动；HisiELEC 基础镜像键额外包含父镜像 SHA-256 与
+   `prepare-image-overlay.py` 的 `PACKAGES` 列表。基础镜像缓存只做精确匹配；
+   `build.py` 仍会核对 profile 与 SHA-256，缓存的镜像不匹配时重新制作。
 
 SDK 缓存只在完整编译和校验成功后保存；恢复时检查归档校验值、源码提交和公共包。
-不使用前缀匹配来恢复其他版本的 SDK。应用源码下载可以恢复旧缓存，但所需归档
-仍逐个校验。SDK 和各系统之间使用同一个准确缓存键，避免内核与模块混用。
+不使用前缀匹配来恢复其他版本的 SDK。SDK 和各系统之间使用同一个准确缓存键，避免
+内核与模块混用。`metadata.json` 另存为独立的小缓存（键带 `-meta` 后缀）：SDK 任务
+命中该小缓存时直接读取内核版本，不解包完整 SDK 缓存；完整缓存由各系统任务按需
+恢复；两者都缺失时 SDK 任务从源码重建。
 
 命中 SDK 缓存时保留它原来的 `6.12.0-YYYYMMDD` 日期版本。
 源码或工具链变化后重新编译，日期后缀随实际构建更新。
 缓存可能被 GitHub 淘汰；缺失时 SDK 任务会从源码准备环境并重建。
 若缓存文件损坏，任务会拒绝使用，可在仓库 Actions 的 Caches 页面删除该项后重跑。
 
-GitHub 的缓存容量与产物保留受账户规则限制。下载包和 SDK 环境放在 cache，
-可下载镜像放在 artifacts；日志单独保留。镜像产物保留天数可在手动运行时设置。
+GitHub 的缓存容量与产物保留受账户规则限制。下载包、SDK 环境与基础镜像放在
+cache，可下载镜像放在 artifacts；日志单独保留。镜像产物保留天数可在手动运行时
+设置。镜像归档在任务内用 `zstd -3` 快速压缩，artifact 上传不再二次压缩。
 
 ## 首次构建
 
@@ -65,6 +84,7 @@ tar --zstd -xf emuelec-mv200.tar.zst
 发布脚本先核实构建来自本仓库 `main` 且全部成功，检查产物完整性、SHA256、源码
 提交及公共 SDK 一致性，再创建草稿。附件全部上传并核对后才公开 Release；失败
 构建不会发布。只有发布任务持有 `contents: write`，编译任务仍使用只读权限。
+发布记录中的 `workspace.lock.json` 同时是下一次 `auto` 构建判断系统变更的基准。
 
 已有成功构建需要补发时，打开
 [Publish MV200 images](https://github.com/wes-lin/histb-workspace/actions/workflows/publish-images.yml)，

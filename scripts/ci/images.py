@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """GitHub image jobs: checked SDK caching, output validation and packaging."""
 import argparse
+import ast
 import hashlib
 import importlib.util
 import json
@@ -10,6 +11,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,6 +21,16 @@ import workspace
 
 SYSTEMS = ('debian', 'hisielec', 'emuelec')
 CACHE = ROOT / 'cache/sdk-environment'
+# Bump when the SDK cache payload or its host prerequisites change.  CI script
+# edits that cannot modify SDK outputs must NOT change the cache identity.
+SDK_CACHE_FORMAT = 2
+HOST_TAG = 'ubuntu-22.04-x86_64'
+# Per-system download-cache identities: only the pinned inputs of that system.
+SOURCE_FILES = {
+    'debian': (),
+    'hisielec': ('sources.lock.json', 'scripts/build-depends.sh', 'scripts/prepare-kodi.sh'),
+    'emuelec': ('SOURCES.lock', 'port/ppsspp-sources.json', 'port/env.sh'),
+}
 
 
 def run(*args, **kwargs):
@@ -35,16 +48,138 @@ def digest(path):
 def cache_identity(lock, recipe_hash, root):
     inputs = {'sdk': lock['repositories']['sdk']['revision'],
               'linux': lock['repositories']['linux']['revision'],
-              'recipe': recipe_hash, 'root': str(root), 'host': 'ubuntu-22.04-x86_64',
-              'format': 1}
+              'tools': recipe_hash, 'root': str(root), 'host': HOST_TAG,
+              'format': SDK_CACHE_FORMAT}
     return 'histb-sdk-v1-' + hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
 
 def sdk_key():
-    names = ('images.py', 'install-host.sh', 'prepare-tools.sh', 'SOURCES.lock')
-    recipe = ''.join(digest(ROOT / 'scripts/ci' / name) for name in names)
-    recipe += digest(ROOT / 'scripts/build.py')
-    return cache_identity(workspace.manifest(), recipe, ROOT)
+    # SDK outputs depend on the locked SDK and kernel commits plus the pinned
+    # toolchain/keyring downloads.  Workspace scripts and CI recipe edits are
+    # covered by SDK_CACHE_FORMAT instead of spuriously invalidating the cache.
+    tools = digest(ROOT / 'scripts/ci/SOURCES.lock')
+    return cache_identity(workspace.manifest(), tools, ROOT)
+
+
+def tree_digest(path):
+    value = hashlib.sha256()
+    for item in sorted(Path(path).rglob('*')):
+        if item.is_file():
+            value.update(str(item.relative_to(path)).encode() + b'\0')
+            value.update(item.read_bytes() + b'\0')
+    return value.hexdigest()
+
+
+def base_period():
+    return os.environ.get('HISTB_BASE_CACHE_PERIOD') or time.strftime('%Y%m', time.gmtime())
+
+
+def debian_base_key(debian, period=None):
+    period = period or base_period()
+    inputs = {'kind': 'debian-base', 'format': 1, 'host': HOST_TAG, 'period': period,
+              'config': digest(Path(debian) / 'configs/base/bookworm.json'),
+              'script': digest(Path(debian) / 'scripts/make_base.py'),
+              'rootfs': tree_digest(Path(debian) / 'rootfs')}
+    suffix = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+    return 'histb-debian-base-v1-' + suffix
+
+
+def hisielec_packages(hisielec):
+    source = (Path(hisielec) / 'scripts/prepare-image-overlay.py').read_text()
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign) and any(getattr(target, 'id', None) == 'PACKAGES'
+                                               for target in node.targets):
+            packages = ast.literal_eval(node.value)
+            if isinstance(packages, list) and all(isinstance(item, str) for item in packages):
+                return sorted(packages)
+    raise ValueError('HisiELEC PACKAGES list not found')
+
+
+def hisielec_base_key(hisielec, parent_digest, period=None):
+    # The parent image digest is part of the identity because make_base records
+    # parent_sha256 in the receipt and refuses a stale base.
+    period = period or base_period()
+    inputs = {'kind': 'hisielec-base', 'format': 1, 'host': HOST_TAG, 'period': period,
+              'parent': parent_digest, 'packages': hisielec_packages(hisielec)}
+    suffix = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+    return 'histb-hisielec-base-v1-' + suffix
+
+
+def parent_base_digest(path):
+    """Parent base identity from its .json receipt (or the image itself)."""
+    receipt = Path(path)
+    if receipt.suffix != '.json':
+        receipt = receipt.with_suffix('.json')
+    if not receipt.is_file():
+        raise ValueError('parent base receipt is missing: ' + str(receipt))
+    meta = json.loads(receipt.read_text())
+    image = receipt.with_suffix('.img')
+    if meta.get('sha256') != digest(image):
+        raise ValueError('parent base image does not match its receipt: ' + str(image))
+    return meta['sha256']
+
+
+def source_key(system, repo):
+    files = SOURCE_FILES[system]
+    inputs = {'kind': 'source-downloads', 'format': 1, 'system': system,
+              'files': {name: digest(Path(repo) / name) for name in files}}
+    suffix = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+    return 'sources-ubuntu22-' + system + '-' + suffix
+
+
+def latest_release_sources():
+    """Workspace lock published with the newest Release, or None if unknown."""
+    repo = os.environ.get('GITHUB_REPOSITORY')
+    if not repo:
+        return None
+    token = os.environ.get('GITHUB_TOKEN', '')
+    headers = {'User-Agent': 'histb-ci', 'Accept': 'application/vnd.github+json'}
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+
+    def read(url, accept=None):
+        request_headers = dict(headers)
+        if accept:
+            request_headers['Accept'] = accept
+        request = urllib.request.Request(url, headers=request_headers)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.read()
+
+    try:
+        release = json.loads(read('https://api.github.com/repos/' + repo + '/releases/latest'))
+        asset = next((item for item in release.get('assets', [])
+                      if item.get('name') == 'workspace.lock.json'), None)
+        if asset is None:
+            print('auto: latest Release has no workspace.lock.json; selecting all systems', flush=True)
+            return None
+        return json.loads(read(asset['url'], 'application/octet-stream'))
+    except Exception as error:
+        print('auto: cannot read latest Release lock (' + str(error) + '); selecting all systems',
+              flush=True)
+        return None
+
+
+def select_systems(previous):
+    current = workspace.manifest()['repositories']
+    if not previous or not previous.get('repositories'):
+        return list(SYSTEMS)
+    stored = previous['repositories']
+    changed = {name for name, record in current.items()
+               if not stored.get(name) or stored[name].get('revision') != record.get('revision')}
+    if not changed or changed & {'sdk', 'linux'}:
+        return list(SYSTEMS)
+    selected = set()
+    if 'debian' in changed:
+        selected.update(('debian', 'hisielec'))
+    if 'hisielec' in changed:
+        selected.add('hisielec')
+    if 'emuelec' in changed:
+        selected.add('emuelec')
+    chosen = [name for name in SYSTEMS if name in selected]
+    if not chosen:
+        print('auto: changes outside the image systems; selecting all systems', flush=True)
+        return list(SYSTEMS)
+    return chosen
 
 
 def output(**values):
@@ -57,13 +192,36 @@ def output(**values):
 
 
 def prepare(system, formats, jobs, retention):
-    selected = list(SYSTEMS) if system == 'all' else [system]
-    assert all(name in SYSTEMS for name in selected)
+    if system == 'auto':
+        selected = select_systems(latest_release_sources())
+        print('Auto-selected systems: ' + ', '.join(selected), flush=True)
+    elif system == 'all':
+        selected = list(SYSTEMS)
+    else:
+        selected = [system]
+    assert selected and all(name in SYSTEMS for name in selected)
     if not 1 <= jobs <= 4 or not 1 <= retention <= 30:
         raise ValueError('jobs must be 1..4 and artifact retention must be 1..30 days')
     formats = ['partitions', 'disk'] if formats == 'both' else [formats]
     output(matrix=json.dumps({'system': selected}), formats=' '.join(formats),
            jobs=jobs, retention=retention, sdk_key=sdk_key())
+
+
+def cache_keys(system, phase='pre', parent_base=None):
+    if system not in SYSTEMS:
+        raise ValueError('unknown system: ' + system)
+    if phase == 'hisi-base':
+        if system != 'hisielec':
+            raise ValueError('the hisi-base phase only applies to hisielec')
+        if parent_base is None or not Path(parent_base).is_file():
+            raise ValueError('parent base receipt is missing: ' + str(parent_base))
+        output(hisielec_base_key=hisielec_base_key(workspace.repository('hisielec'),
+                                                   parent_base_digest(parent_base)))
+        return
+    values = {'source_key': source_key(system, workspace.repository(system))}
+    if system in ('debian', 'hisielec'):
+        values['debian_base_key'] = debian_base_key(workspace.repository('debian'))
+    output(**values)
 
 
 def candidate():
@@ -80,6 +238,16 @@ def check_sdk():
                                         'rev-parse', 'HEAD'], text=True).strip()
         if head != lock['repositories'][name]['revision']:
             raise ValueError('Cached source does not match the lock: ' + name)
+
+
+def verify_cached_sdk():
+    meta = json.loads((CACHE / 'metadata.json').read_text())
+    archive = CACHE / 'sdk-environment.tar.zst'
+    if meta.get('key') != sdk_key() or meta.get('workspace') != str(ROOT):
+        raise ValueError('SDK cache belongs to another source/toolchain identity')
+    if not archive.is_file() or digest(archive) != meta.get('sha256'):
+        raise ValueError('SDK cache checksum mismatch')
+    return meta
 
 
 def pack_sdk():
@@ -102,12 +270,8 @@ def pack_sdk():
 
 
 def restore_sdk():
-    meta = json.loads((CACHE / 'metadata.json').read_text())
+    meta = verify_cached_sdk()
     archive = CACHE / 'sdk-environment.tar.zst'
-    if meta['key'] != sdk_key() or meta['workspace'] != str(ROOT):
-        raise ValueError('SDK cache belongs to another source/toolchain identity')
-    if digest(archive) != meta['sha256']:
-        raise ValueError('SDK cache checksum mismatch')
     if workspace.repository('sdk').exists():
         raise ValueError('Restore SDK before bootstrapping sources; refusing to overwrite a checkout')
     run('tar', '--zstd', '-xf', archive, '--no-same-owner', '-C', ROOT)
@@ -117,6 +281,8 @@ def restore_sdk():
 
 def sdk_info():
     meta = json.loads((CACHE / 'metadata.json').read_text())
+    if meta.get('key') != sdk_key() or meta.get('workspace') != str(ROOT):
+        raise ValueError('SDK cache belongs to another source/toolchain identity')
     output(kernel_release=meta['kernel_release'], kernel_date=meta['kernel_date'])
 
 
@@ -202,18 +368,23 @@ def pack_images(system):
     destination = ROOT / 'artifacts/ci'
     destination.mkdir(parents=True, exist_ok=True)
     archive = destination / (system + '-mv200.tar.zst')
-    run('tar', '-I', 'zstd -T0 -10', '-cf', archive, '-C', folder.parent, folder.name)
+    # The artifact upload uses compression-level: 0; a fast zstd level keeps
+    # packing time small while still shrinking the image payload for transfer.
+    run('tar', '-I', 'zstd -T0 -3', '-cf', archive, '-C', folder.parent, folder.name)
     (destination / (archive.name + '.sha256')).write_text(digest(archive) + '  ' + archive.name + '\n')
     print('Verified image archive:', archive, flush=True)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('prepare', 'pack-sdk', 'restore-sdk', 'sdk-info', 'pack-images'))
-    parser.add_argument('--system', choices=('all', *SYSTEMS), default='all')
+    parser.add_argument('action', choices=('prepare', 'pack-sdk', 'restore-sdk', 'sdk-info',
+                                           'pack-images', 'cache-keys'))
+    parser.add_argument('--system', choices=('auto', 'all', *SYSTEMS), default='all')
     parser.add_argument('--formats', choices=('both', 'partitions', 'disk'), default='both')
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--retention', type=int, default=7)
+    parser.add_argument('--phase', choices=('pre', 'hisi-base'), default='pre')
+    parser.add_argument('--parent-base', type=Path)
     args = parser.parse_args()
     if args.action == 'prepare':
         prepare(args.system, args.formats, args.jobs, args.retention)
@@ -223,6 +394,10 @@ if __name__ == '__main__':
         restore_sdk()
     elif args.action == 'sdk-info':
         sdk_info()
+    elif args.action == 'cache-keys':
+        if args.system not in SYSTEMS:
+            parser.error('cache-keys requires a single system')
+        cache_keys(args.system, args.phase, args.parent_base)
     else:
         if args.system not in SYSTEMS:
             parser.error('pack-images requires one system')

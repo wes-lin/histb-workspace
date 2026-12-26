@@ -6,8 +6,8 @@ on:
       system:
         description: System to build
         type: choice
-        options: [all, debian, hisielec, emuelec]
-        default: all
+        options: [auto, all, debian, hisielec, emuelec]
+        default: auto
       formats:
         description: eMMC partitions and/or shared USB/TF disk image
         type: choice
@@ -47,7 +47,7 @@ jobs:
       jobs: ${{ steps.plan.outputs.jobs }}
       retention: ${{ steps.plan.outputs.retention }}
       sdk_key: ${{ steps.plan.outputs.sdk_key }}
-      kernel_release: ${{ steps.info.outputs.kernel_release }}
+      kernel_release: ${{ steps.info.outputs.kernel_release || steps.freshly_built_info.outputs.kernel_release }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -62,53 +62,72 @@ jobs:
         run: >-
           python3 scripts/ci/images.py prepare --system "$BUILD_SYSTEM"
           --formats "$BUILD_FORMATS" --jobs "$BUILD_JOBS" --retention "$RETENTION"
-      - name: Prepare disposable Ubuntu runner
-        run: bash scripts/ci/install-host.sh
+      - name: Restore SDK cache metadata
+        id: sdk_meta
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: cache/sdk-environment/metadata.json
+          key: ${{ steps.plan.outputs.sdk_key }}-meta
       - name: Restore compiled SDK environment
         id: sdk_cache
+        if: steps.sdk_meta.outputs.cache-hit != 'true'
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: cache/sdk-environment
           key: ${{ steps.plan.outputs.sdk_key }}
-      - name: Verify and unpack cached SDK
-        if: steps.sdk_cache.outputs.cache-hit == 'true'
-        run: python3 scripts/ci/images.py restore-sdk
+      - name: Record actual SDK version
+        id: info
+        if: steps.sdk_meta.outputs.cache-hit == 'true' || steps.sdk_cache.outputs.cache-hit == 'true'
+        run: python3 scripts/ci/images.py sdk-info
+      - name: Prepare disposable Ubuntu runner
+        if: steps.sdk_meta.outputs.cache-hit != 'true' && steps.sdk_cache.outputs.cache-hit != 'true'
+        run: bash scripts/ci/install-host.sh
       - name: Checkout pinned source repositories
+        if: steps.sdk_meta.outputs.cache-hit != 'true' && steps.sdk_cache.outputs.cache-hit != 'true'
         run: |
           python3 scripts/workspace.py bootstrap --depth 1
           python3 scripts/workspace.py verify
           python3 -m unittest discover -s tests -v
       - name: Restore toolchain and keyring downloads
         id: tools_cache
+        if: steps.sdk_meta.outputs.cache-hit != 'true' && steps.sdk_cache.outputs.cache-hit != 'true'
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: cache/ci-tools
           key: ci-tools-ubuntu22-${{ hashFiles('scripts/ci/SOURCES.lock') }}
       - name: Verify and install pinned tools
+        if: steps.sdk_meta.outputs.cache-hit != 'true' && steps.sdk_cache.outputs.cache-hit != 'true'
         run: bash scripts/ci/prepare-tools.sh
       - name: Cache verified downloads
-        if: steps.tools_cache.outputs.cache-hit != 'true'
+        if: steps.sdk_meta.outputs.cache-hit != 'true' && steps.sdk_cache.outputs.cache-hit != 'true' && steps.tools_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: cache/ci-tools
           key: ci-tools-ubuntu22-${{ hashFiles('scripts/ci/SOURCES.lock') }}
       - name: Build and verify SDK from source
-        if: steps.sdk_cache.outputs.cache-hit != 'true'
+        if: steps.sdk_meta.outputs.cache-hit != 'true' && steps.sdk_cache.outputs.cache-hit != 'true'
         env:
           BUILD_JOBS: ${{ steps.plan.outputs.jobs }}
         run: |
           mkdir -p logs/ci
           python3 scripts/build.py sdk -j "$BUILD_JOBS" 2>&1 | tee logs/ci/sdk.log
           python3 scripts/ci/images.py pack-sdk
+      - name: Record actual SDK version
+        id: freshly_built_info
+        if: steps.sdk_meta.outputs.cache-hit != 'true' && steps.sdk_cache.outputs.cache-hit != 'true'
+        run: python3 scripts/ci/images.py sdk-info
       - name: Save successfully built SDK environment
-        if: steps.sdk_cache.outputs.cache-hit != 'true'
+        if: steps.sdk_meta.outputs.cache-hit != 'true' && steps.sdk_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: cache/sdk-environment
           key: ${{ steps.plan.outputs.sdk_key }}
-      - name: Record actual SDK version
-        id: info
-        run: python3 scripts/ci/images.py sdk-info
+      - name: Save SDK cache metadata
+        if: steps.sdk_meta.outputs.cache-hit != 'true' && steps.sdk_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: cache/sdk-environment/metadata.json
+          key: ${{ steps.plan.outputs.sdk_key }}-meta
       - name: Upload SDK failure logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -163,14 +182,50 @@ jobs:
           fail-on-cache-miss: true
       - name: Verify and install pinned tools
         run: bash scripts/ci/prepare-tools.sh
+      - name: Resolve per-system cache keys
+        id: keys
+        env:
+          BUILD_SYSTEM: ${{ matrix.system }}
+        run: python3 scripts/ci/images.py cache-keys --system "$BUILD_SYSTEM"
+      - name: Restore Debian base image
+        id: debian_base_cache
+        if: matrix.system == 'debian' || matrix.system == 'hisielec'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            artifacts/debian-base/bookworm-arm64.img
+            artifacts/debian-base/bookworm-arm64.json
+          key: ${{ steps.keys.outputs.debian_base_key }}
+      - name: Resolve HisiELEC base cache key
+        id: hisi_keys
+        if: matrix.system == 'hisielec'
+        env:
+          BUILD_SYSTEM: ${{ matrix.system }}
+        run: |
+          if [ -f artifacts/debian-base/bookworm-arm64.json ]; then
+            python3 scripts/ci/images.py cache-keys --system "$BUILD_SYSTEM" \
+              --phase hisi-base --parent-base artifacts/debian-base/bookworm-arm64.json
+          else
+            echo 'hisielec_base_key=' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore HisiELEC base image
+        id: hisielec_base_cache
+        if: matrix.system == 'hisielec' && steps.hisi_keys.outputs.hisielec_base_key != ''
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            artifacts/hisielec-base/bookworm-arm64.img
+            artifacts/hisielec-base/bookworm-arm64.json
+          key: ${{ steps.hisi_keys.outputs.hisielec_base_key }}
       - name: Restore application source downloads
         id: source_cache
+        if: matrix.system != 'debian'
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             cache/sources
             build/hisielec/downloads
-          key: sources-ubuntu22-${{ matrix.system }}-${{ hashFiles('workspace.lock.json') }}
+          key: ${{ steps.keys.outputs.source_key }}
           restore-keys: sources-ubuntu22-${{ matrix.system }}-
       - name: Build system image and verify all outputs
         env:
@@ -184,15 +239,45 @@ jobs:
             --outputs "${formats[@]}" --emuelec-roms-tar none \
             2>&1 | tee "logs/ci/$BUILD_SYSTEM.log"
           python3 scripts/ci/images.py pack-images --system "$BUILD_SYSTEM"
+      - name: Resolve HisiELEC base cache key after build
+        id: hisi_save_keys
+        if: matrix.system == 'hisielec'
+        env:
+          BUILD_SYSTEM: ${{ matrix.system }}
+        run: |
+          if [ -f artifacts/debian-base/bookworm-arm64.json ] && [ -f artifacts/hisielec-base/bookworm-arm64.img ]; then
+            python3 scripts/ci/images.py cache-keys --system "$BUILD_SYSTEM" \
+              --phase hisi-base --parent-base artifacts/debian-base/bookworm-arm64.json
+          else
+            echo 'hisielec_base_key=' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save Debian base image
+        if: (matrix.system == 'debian' || matrix.system == 'hisielec') && steps.debian_base_cache.outputs.cache-hit != 'true' && success()
+        continue-on-error: true
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            artifacts/debian-base/bookworm-arm64.img
+            artifacts/debian-base/bookworm-arm64.json
+          key: ${{ steps.keys.outputs.debian_base_key }}
+      - name: Save HisiELEC base image
+        if: matrix.system == 'hisielec' && steps.hisi_save_keys.outputs.hisielec_base_key != '' && steps.hisielec_base_cache.outputs.cache-hit != 'true' && success()
+        continue-on-error: true
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            artifacts/hisielec-base/bookworm-arm64.img
+            artifacts/hisielec-base/bookworm-arm64.json
+          key: ${{ steps.hisi_save_keys.outputs.hisielec_base_key }}
       - name: Save application downloads, including failed builds
-        if: always() && steps.source_cache.outputs.cache-hit != 'true'
+        if: always() && matrix.system != 'debian' && steps.source_cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             cache/sources
             build/hisielec/downloads
-          key: sources-ubuntu22-${{ matrix.system }}-${{ hashFiles('workspace.lock.json') }}
+          key: ${{ steps.keys.outputs.source_key }}
       - name: Upload verified images
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
