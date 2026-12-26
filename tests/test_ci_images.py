@@ -74,7 +74,9 @@ class ImageCacheTests(unittest.TestCase):
             self.assertNotEqual(key, images.debian_base_key(repo, period='202612'))
 
     def test_hisielec_base_key_includes_parent_digest_and_packages(self):
-        hisielec = ROOT / 'HisiELEC'
+        # Resolve through the workspace manifest: a clean CI checkout only has
+        # sources/hisielec (symlink or checkout), never the legacy HisiELEC dir.
+        hisielec = images.workspace.repository('hisielec')
         first = images.hisielec_base_key(hisielec, 'parent-a', period='202612')
         self.assertEqual(first, images.hisielec_base_key(hisielec, 'parent-a', period='202612'))
         self.assertNotEqual(first, images.hisielec_base_key(hisielec, 'parent-b', period='202612'))
