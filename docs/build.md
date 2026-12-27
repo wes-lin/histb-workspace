@@ -80,7 +80,9 @@ Debian / HisiELEC 根文件系统按实际内容估算：12% + 48 MiB 余量，�
 
 分区包的 `partitions/` 除 `fastboot.bin`、`hi_kernel.bin`、`bootargs.bin` 和
 `emmc_partitions.xml` 外，还包含 `bootargs-force-emmc.bin` 与
-`emmc_bootargs_force_emmc.txt`。每个系统的 rootfs 都注入
+`emmc_bootargs_force_emmc.txt`。`partitions/fastboot/` 按 Hi3798MV200 的每个 DDR
+reg 表各提供一份 fastboot 镜像，板卡 DDR 配置与默认镜像不同时选择对应 `.bin`
+写入 eMMC fastboot 分区。每个系统的 rootfs 都注入
 `/usr/sbin/histb-system-switch`、`/etc/histb-bootargs-auto.bin` 和
 `/etc/histb-bootargs-force-emmc.bin`；关机菜单的“切换到外部/内部系统”调用该工具，
 重启后只生效一次，详见 [SDK 公共平台](https://github.com/wes-lin/HiSTBLinuxV100R005C00SPC060-6.12/blob/main/docs/common-platform.md)。

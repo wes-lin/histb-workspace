@@ -310,6 +310,13 @@ def verify_images(system):
                          'bootargs-force-emmc.bin', 'emmc_bootargs_force_emmc.txt'):
                 if digest(folder / 'partitions' / file) != digest(candidate() / file):
                     raise ValueError('Partition package platform mismatch: ' + file)
+            if meta.get('fastboot_variants_sha256') != digest(candidate() / 'fastboot/manifest.json'):
+                raise ValueError('Image manifest does not match this run\'s fastboot variants')
+            variants = json.loads((candidate() / 'fastboot/manifest.json').read_text())
+            for variant in variants['variants']:
+                relative = 'fastboot/' + variant['file']
+                if digest(folder / 'partitions' / relative) != digest(candidate() / relative):
+                    raise ValueError('Partition package fastboot variant mismatch: ' + relative)
             with tempfile.TemporaryDirectory(prefix='ci-rootfs-') as inner:
                 for helper in ('/usr/sbin/histb-system-switch', '/usr/sbin/histb-resize-root'):
                     stat = run('debugfs', '-R', 'stat ' + helper, raw,

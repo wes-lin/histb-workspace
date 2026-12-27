@@ -66,6 +66,9 @@ GitHub 托管任务有单任务时限，因此 SDK 和三个系统分成独立�
 [Releases](https://github.com/wes-lin/histb-workspace/releases)。不需要为发布重新编译。
 解包后 `partitions/` 是 eMMC 刷机包，`<system>-mv200.img` 同时用于 USB 和 TF。
 两个分区卷标为 `HISTBBOOT`、`SYSTEM`，具体容量与内核版本见 `manifest.json`。
+`partitions/fastboot/` 为每种 Hi3798MV200 DDR reg 表各提供一份 fastboot 镜像，
+板卡 DDR 配置与默认 `fastboot.bin` 不同时选择对应 `.bin` 写入 eMMC 的 1 MiB
+fastboot 分区。
 
 ```sh
 sha256sum -c emuelec-mv200.tar.zst.sha256
