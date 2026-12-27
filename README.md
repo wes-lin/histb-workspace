@@ -54,8 +54,7 @@ dispatcher、菜单扫描规则（只识别顶层 `.run` 入口）、控制器�
 注入 `/usr/sbin/histb-system-switch` 和两份 64 KiB bootargs 镜像
 （`/etc/histb-bootargs-auto.bin`、`/etc/histb-bootargs-force-emmc.bin`）。
 在 HisiELEC 或 EmuELEC 的关机菜单中执行“切换到外部/内部系统”会改写 eMMC p2
-的 bootargs 并重启；从内部系统启动时由 `histb-resize-root` 自动恢复默认顺序，
-因此切换只生效一次，之后重启重新按 USB → TF → eMMC 启动。详见
+的 bootargs 并重启；切换是持久的，之后重启仍从所选介质启动，直到下一次切换。详见
 SDK [公共平台](https://github.com/wes-lin/HiSTBLinuxV100R005C00SPC060-6.12/blob/main/docs/common-platform.md)。
 
 ## 构建数据
