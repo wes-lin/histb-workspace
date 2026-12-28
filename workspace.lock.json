@@ -6,7 +6,7 @@
       "path": "sources/sdk",
       "legacy_path": "HiSTBLinuxV100R005C00SPC060-6.12",
       "url": "https://github.com/wes-lin/HiSTBLinuxV100R005C00SPC060-6.12.git",
-      "revision": "a0ed3d8d8fc8c7239ad855dc09f202bc141e8e4f"
+      "revision": "86a4a0662db781ea695fa43ca04a53bfeb5f4ff7"
     },
     "debian": {
       "path": "sources/debian",
